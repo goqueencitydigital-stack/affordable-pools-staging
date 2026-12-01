@@ -22,22 +22,52 @@
     li.addEventListener('mouseenter', function(){ if (matchMedia('(hover:hover)').matches){ clearTimeout(tm); if (b.getAttribute('aria-expanded')!=='true') b._hov=Date.now(); closeAll(b); b.setAttribute('aria-expanded','true'); p.classList.add('open'); }});
     li.addEventListener('mouseleave', function(){ if (matchMedia('(hover:hover)').matches){ tm=setTimeout(function(){ b.setAttribute('aria-expanded','false'); p.classList.remove('open'); },180); }});
   });
-  document.addEventListener('keydown', function(e){ if(e.key==='Escape'){ var open=document.querySelector('.nav-top[aria-expanded=true]'); closeAll(); if(open) open.focus(); closeMobile(); }});
+  document.addEventListener('keydown', function(e){ if(e.key==='Escape'){ var open=document.querySelector('.nav-top[aria-expanded=true]'); closeAll(); if(open) open.focus(); closeMobile(true); }});
   document.addEventListener('click', function(e){ if(!e.target.closest('.nav')) closeAll(); });
   // Mobile nav
   var mb = document.querySelector('.menu-btn'), mn = document.getElementById('mnav');
-  function closeMobile(){ if(mn && mn.classList.contains('open')){ mn.classList.remove('open'); mb.setAttribute('aria-expanded','false'); document.body.style.overflow=''; document.body.classList.remove('menu-open'); } }
-  if (mb && mn) mb.addEventListener('click', function(){ var o = mn.classList.toggle('open'); mb.setAttribute('aria-expanded', String(o)); document.body.style.overflow = o ? 'hidden' : ''; document.body.classList.toggle('menu-open', o); });
-  // Mobile nav accordion: opening one dropdown closes its siblings at the same level
-  if (mn) mn.querySelectorAll('details').forEach(function(d){ d.addEventListener('toggle', function(){ if(!d.open) return; var p=d.parentElement; Array.prototype.forEach.call(p.children, function(s){ if(s!==d && s.tagName==='DETAILS' && s.open) s.open=false; }); }); });
-  // Mobile bar: hide while a form control has focus or when the on-page estimate CTA is visible
+  var outsideMenu = document.querySelectorAll('main,.ftr,.mbar,.skip');
+  function navState(open) {
+    mn.classList.toggle('open', open);
+    mb.setAttribute('aria-expanded', String(open));
+    mb.textContent = open ? 'Close' : 'Menu';
+    document.body.style.overflow = open ? 'hidden' : '';
+    document.body.classList.toggle('menu-open', open);
+    outsideMenu.forEach(function(el){ el.inert = open; });
+    if (!open) mn.querySelectorAll('details[open]').forEach(function(el){ el.open = false; });
+  }
+  function closeMobile(restore){ if (mn && mn.classList.contains('open')) { navState(false); if (restore) mb.focus(); } }
+  if (mb && mn) {
+    mb.addEventListener('click', function(){ navState(!mn.classList.contains('open')); });
+    mn.addEventListener('click', function(e){ if (e.target.closest('a')) closeMobile(true); });
+    matchMedia('(max-width:1200px)').addEventListener('change', function(e){ if (!e.matches) closeMobile(false); });
+    window.addEventListener('pageshow', function(){ closeMobile(false); });
+  }
+  // Mobile bar: hide while the visitor uses a control that can open the on-screen keyboard.
   var bar = document.querySelector('.mbar');
   if (bar) {
-    document.addEventListener('focusin', function(e){ if (e.target.matches('input,select,textarea')) bar.classList.add('hide'); });
-    document.addEventListener('focusout', function(e){ if (e.target.matches('input,select,textarea')) setTimeout(function(){ if(!document.activeElement || !document.activeElement.matches('input,select,textarea')) bar.classList.remove('hide'); }, 50); });
-    var form = document.querySelector('.est');
-    if (form && 'IntersectionObserver' in window) new IntersectionObserver(function(es){ bar.classList.toggle('hide', es[0].isIntersecting); }).observe(form);
+    var editor = 'input:not([type=radio],[type=checkbox],[type=range],[type=file],[type=hidden]),textarea,select';
+    document.addEventListener('focusin', function(e){ if (e.target.matches(editor)) bar.classList.add('hide'); });
+    document.addEventListener('focusout', function(e){ if (e.target.matches(editor)) setTimeout(function(){ if(!document.activeElement || !document.activeElement.matches(editor)) bar.classList.remove('hide'); }, 50); });
   }
+  // Keep the whole opening screen above the action bar, without clipping on very short screens.
+  var hdr = document.querySelector('.hdr'), opening = document.querySelector('.hero'), mobile = matchMedia('(max-width:860px)');
+  function fitOpening(){
+    if (!hdr) return;
+    document.documentElement.style.setProperty('--hero-chrome', (hdr.offsetHeight + (bar ? bar.offsetHeight : 0)) + 'px');
+    if (opening) {
+      opening.removeAttribute('data-fit');
+      if (mobile.matches && opening.offsetHeight > window.innerHeight - hdr.offsetHeight - (bar ? bar.offsetHeight : 0) + 2) opening.dataset.fit = 'compact';
+    }
+  }
+  fitOpening();
+  if (hdr) {
+    var updateHeader = function(){ hdr.classList.toggle('scrolled', window.scrollY > 16); };
+    updateHeader();
+    window.addEventListener('scroll', updateHeader, {passive:true});
+  }
+  if (document.fonts) document.fonts.ready.then(fitOpening);
+  window.addEventListener('resize', fitOpening, {passive:true});
   // Before / after
   document.querySelectorAll('.ba input[type=range]').forEach(function(r){
     var box = r.closest('.ba'); function set(){ box.style.setProperty('--pos', r.value + '%'); } r.addEventListener('input', set); set();
