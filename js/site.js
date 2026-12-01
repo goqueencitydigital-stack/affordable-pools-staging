@@ -18,16 +18,18 @@
   function closeAll(except){ tops.forEach(function(b){ if(b!==except){ b.setAttribute('aria-expanded','false'); var p=document.getElementById(b.getAttribute('aria-controls')); if(p) p.classList.remove('open'); } }); }
   tops.forEach(function(b){
     var p = document.getElementById(b.getAttribute('aria-controls')), li = b.parentNode, tm;
-    b.addEventListener('click', function(){ var o = b.getAttribute('aria-expanded')==='true'; closeAll(b); b.setAttribute('aria-expanded', String(!o)); p.classList.toggle('open', !o); });
-    li.addEventListener('mouseenter', function(){ if (matchMedia('(hover:hover)').matches){ clearTimeout(tm); closeAll(b); b.setAttribute('aria-expanded','true'); p.classList.add('open'); }});
+    b.addEventListener('click', function(){ var o = b.getAttribute('aria-expanded')==='true'; if (o && Date.now() - (b._hov||0) < 600) return; closeAll(b); b.setAttribute('aria-expanded', String(!o)); p.classList.toggle('open', !o); });
+    li.addEventListener('mouseenter', function(){ if (matchMedia('(hover:hover)').matches){ clearTimeout(tm); if (b.getAttribute('aria-expanded')!=='true') b._hov=Date.now(); closeAll(b); b.setAttribute('aria-expanded','true'); p.classList.add('open'); }});
     li.addEventListener('mouseleave', function(){ if (matchMedia('(hover:hover)').matches){ tm=setTimeout(function(){ b.setAttribute('aria-expanded','false'); p.classList.remove('open'); },180); }});
   });
   document.addEventListener('keydown', function(e){ if(e.key==='Escape'){ var open=document.querySelector('.nav-top[aria-expanded=true]'); closeAll(); if(open) open.focus(); closeMobile(); }});
   document.addEventListener('click', function(e){ if(!e.target.closest('.nav')) closeAll(); });
   // Mobile nav
   var mb = document.querySelector('.menu-btn'), mn = document.getElementById('mnav');
-  function closeMobile(){ if(mn && mn.classList.contains('open')){ mn.classList.remove('open'); mb.setAttribute('aria-expanded','false'); document.body.style.overflow=''; } }
-  if (mb && mn) mb.addEventListener('click', function(){ var o = mn.classList.toggle('open'); mb.setAttribute('aria-expanded', String(o)); document.body.style.overflow = o ? 'hidden' : ''; });
+  function closeMobile(){ if(mn && mn.classList.contains('open')){ mn.classList.remove('open'); mb.setAttribute('aria-expanded','false'); document.body.style.overflow=''; document.body.classList.remove('menu-open'); } }
+  if (mb && mn) mb.addEventListener('click', function(){ var o = mn.classList.toggle('open'); mb.setAttribute('aria-expanded', String(o)); document.body.style.overflow = o ? 'hidden' : ''; document.body.classList.toggle('menu-open', o); });
+  // Mobile nav accordion: opening one dropdown closes its siblings at the same level
+  if (mn) mn.querySelectorAll('details').forEach(function(d){ d.addEventListener('toggle', function(){ if(!d.open) return; var p=d.parentElement; Array.prototype.forEach.call(p.children, function(s){ if(s!==d && s.tagName==='DETAILS' && s.open) s.open=false; }); }); });
   // Mobile bar: hide while a form control has focus or when the on-page estimate CTA is visible
   var bar = document.querySelector('.mbar');
   if (bar) {
